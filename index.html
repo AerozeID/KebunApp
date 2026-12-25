@@ -1,0 +1,563 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Flora Go - Koleksi Tumbuhan Indonesia</title>
+  <link
+    rel="stylesheet"
+    href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+    crossorigin=""
+  />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header class="app-header">
+    <div>
+      <h1>🌿 Flora Go Indonesia</h1>
+      <p class="subtitle">Temukan dan kenali tumbuhan khas Nusantara</p>
+    </div>
+    <span id="progress-badge" class="progress-badge">0 / 30 Ditemukan</span>
+  </header>
+
+  <main class="app-content">
+    <!-- LAYAR AWALAN: START -->
+    <section id="view-start" class="view-panel active">
+      <div class="start-scene">
+        <div class="start-center-box">
+          <h2 class="start-title">Flora Sanctuary</h2>
+          <p class="start-sub">Jelajahi, rawat, dan kembangkan kebun tumbuhanmu</p>
+          <button type="button" id="btn-start-game" class="btn-start-play">
+            ▶ Start
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAMPILAN UTAMA: PETA INDONESIA + STATS -->
+    <section id="view-map" class="view-panel">
+      <div class="map-header-bar">
+        <div>
+          <h2>Peta Persebaran Tumbuhan Indonesia</h2>
+          <p class="helper-text">Klik pin tanaman di peta untuk melihat target.</p>
+        </div>
+        <button type="button" id="btn-locate-me" class="btn-secondary">Lokasi Saya (GPS)</button>
+      </div>
+
+      <div id="indonesia-map" class="map-container"></div>
+
+      <div id="selected-plant-box" class="selected-plant-card hidden">
+        <div class="selected-plant-info">
+          <span id="selected-plant-emoji" class="selected-emoji">🌿</span>
+          <div>
+            <h3 id="selected-plant-name">Nama Tanaman</h3>
+            <p id="selected-plant-meta" class="plant-latin">Wilayah • Jarak</p>
+            <p id="selected-plant-status" class="selected-status"></p>
+          </div>
+        </div>
+        <button type="button" id="btn-go-camera" class="btn-primary">Buka Kamera</button>
+      </div>
+
+      <!-- KOTAK STATS GAME BERTEMA TUMBUHAN -->
+      <section class="stats-box" aria-label="Statistik Penjelajah">
+        <section class="map-quick-guide" aria-label="Panduan Cepat Flora Sanctuary">
+          <div class="quick-guide-item">
+            <strong>🗺️ 1. Jelajah &amp; Pindai</strong>
+            <span>Klik pin di peta lalu pindai tumbuhan lewat kamera untuk membuka spesies.</span>
+          </div>
+          <div class="quick-guide-item">
+            <strong>💧 2. Rawat &amp; Naikkan Level</strong>
+            <span>Siram sebelum kehabisan waktu, lalu pakai EXP pemain hingga Lv. 30.</span>
+          </div>
+          <div class="quick-guide-item">
+            <strong>🧪 3. Panen &amp; Racik Benih</strong>
+            <span>Klik tanaman tumbuh untuk panen daun, gabung jadi benih buatan, lalu tanam di Petak Rahasia.</span>
+          </div>
+        </section>
+
+        <div class="level-exp-block">
+          <div class="level-heading">
+            <span class="level-icon" aria-hidden="true">🌱</span>
+            <span id="stat-level" class="level-text">Lv. 1</span>
+          </div>
+
+          <div
+            class="exp-bar-track exp-bar-long"
+            role="progressbar"
+            aria-valuemin="0"
+            aria-valuemax="100"
+            aria-valuenow="0"
+            id="exp-bar-track"
+          >
+            <div id="exp-bar-fill" class="exp-bar-fill"></div>
+            <span id="stat-exp-inside" class="exp-inside-label">0 / 200 EXP</span>
+          </div>
+        </div>
+
+        <div class="stats-secondary-row">
+          <div class="stat-pill">
+            <span class="stat-icon" aria-hidden="true">🌺</span>
+            <div>
+              <span class="stat-label">Spesies Terbuka</span>
+              <strong id="stat-found" class="stat-value">0 / 30</strong>
+            </div>
+          </div>
+
+          <div class="stat-pill">
+            <span class="stat-icon coin-icon" aria-hidden="true">🟡</span>
+            <div>
+              <span class="stat-label">Koin Flora</span>
+              <strong id="stat-coins" class="stat-value">0</strong>
+            </div>
+          </div>
+        </div>
+      </section>
+    </section>
+
+    <!-- TAMPILAN GALERI (DIBUKA LEWAT TOMBOL BAWAH) -->
+    <section id="view-gallery" class="view-panel">
+      <div class="panel-header">
+        <h2>Galeri Tumbuhan Mystery</h2>
+        <button type="button" class="btn-secondary" data-open-view="view-map">← Kembali ke Peta</button>
+      </div>
+      <p class="helper-text">
+        Tumbuhan yang belum ditemukan tampil hitam sebagai siluet.
+      </p>
+      <div class="filter-bar" aria-label="Filter Galeri Tumbuhan">
+        <input
+          type="search"
+          id="gallery-search"
+          class="filter-input"
+          placeholder="Cari nama atau wilayah tanaman..."
+        />
+        <select id="gallery-rarity-filter" class="filter-select" aria-label="Filter Kelangkaan Galeri">
+          <option value="ALL">Semua Kelangkaan</option>
+          <option value="Common">Common</option>
+          <option value="Uncommon">Uncommon</option>
+          <option value="Rare">Rare</option>
+          <option value="Epic">Epic</option>
+          <option value="Legend">Legend</option>
+          <option value="Secret">Secret</option>
+        </select>
+      </div>
+      <div id="plant-gallery" class="gallery-grid"></div>
+    </section>
+
+    <!-- TAMPILAN KEBUN / SAWAH 2D & POPUP TOKO -->
+    <section id="view-garden" class="view-panel">
+      <div class="panel-header">
+        <div>
+          <h2>Kebun &amp; Sawah 2D Flora</h2>
+          <p class="helper-text">
+            Tanaman yang sudah kamu temukan ditanam di sini. Siram dengan air agar tetap subur!
+          </p>
+        </div>
+        <div class="garden-top-actions">
+          <span id="garden-day-badge" class="day-cycle-badge">🌅 Pagi • --:--</span>
+          <span id="garden-water-badge" class="water-stock-badge">💧 Air: 0</span>
+          <button type="button" id="btn-open-shop" class="btn-primary">🛒 Toko</button>
+          <button type="button" class="btn-secondary" data-open-view="view-map">← Peta</button>
+        </div>
+      </div>
+
+      <div class="filter-bar" aria-label="Filter Kebun 2D">
+        <input
+          type="search"
+          id="garden-search"
+          class="filter-input"
+          placeholder="Cari tanaman di kebun/sawah..."
+        />
+        <select id="garden-rarity-filter" class="filter-select" aria-label="Filter Kelangkaan Kebun">
+          <option value="ALL">Semua Kelangkaan</option>
+          <option value="Common">Common</option>
+          <option value="Uncommon">Uncommon</option>
+          <option value="Rare">Rare</option>
+          <option value="Epic">Epic</option>
+          <option value="Legend">Legend</option>
+          <option value="Secret">Secret</option>
+        </select>
+      </div>
+
+      <!-- Area Kebun / Sawah 2D -->
+      <div id="garden-field-2d" class="garden-field-2d"></div>
+
+      <!-- DEKORASI MINI PEMBATAS KEBUN -->
+      <div class="garden-scenic-strip" aria-hidden="true">
+        <span>🏡 Pondok Kebun</span>
+        <span>•</span>
+        <span>⛲ Kolam Embun</span>
+        <span>•</span>
+        <span>🦋 Taman Kupu-Kupu</span>
+        <span>•</span>
+        <span>🏮 Gerbang Rahasia</span>
+      </div>
+
+      <!-- Popup Box Toko -->
+      <div
+        id="water-shop-popup"
+        class="shop-popup-overlay hidden"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="shop-popup-title"
+      >
+        <div class="shop-popup-card">
+          <div class="shop-popup-header">
+            <div>
+              <h3 id="shop-popup-title">🛒 Toko Flora</h3>
+              <p class="helper-text">Pilih item untuk merawat tanaman di kebun/sawah 2D kamu.</p>
+            </div>
+            <button
+              type="button"
+              id="btn-close-shop"
+              class="btn-secondary"
+              aria-label="Tutup Toko"
+            >
+              ✕
+            </button>
+          </div>
+
+          <div class="shop-items-grid">
+            <div class="shop-item-card">
+              <div class="shop-item-icon" aria-hidden="true">💧</div>
+              <div class="shop-item-name">Air (1x)</div>
+              <div class="shop-item-price">🟡 2 Koin</div>
+              <button type="button" id="btn-buy-water-1" class="btn-primary btn-buy-item">
+                Beli Air
+              </button>
+            </div>
+
+            <div class="shop-item-card">
+              <div class="shop-item-icon" aria-hidden="true">💧</div>
+              <div class="shop-item-name">Air (5x)</div>
+              <div class="shop-item-price">🟡 10 Koin</div>
+              <button type="button" id="btn-buy-water-5" class="btn-secondary btn-buy-item">
+                Beli Paket
+              </button>
+            </div>
+          </div>
+
+          <p id="shop-feedback" class="shop-feedback" role="status" aria-live="polite"></p>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAMPILAN PENCAMPURAN DAUN -> LABORATORIUM & INKUBASI BENIH BUATAN -->
+    <section id="view-craft" class="view-panel">
+      <div class="lab-shell">
+        <div class="panel-header lab-header">
+          <div>
+            <span class="lab-tag">🔬 BIO-BOTANY LAB • MODE INKUBASI</span>
+            <h2>Laboratorium Racik &amp; Inkubasi Benih</h2>
+            <p class="helper-text lab-sub">
+              Masukkan 2 daun hasil panen ke ruang kaca inkubasi untuk mensintesis benih buatan baru.
+            </p>
+          </div>
+          <div class="garden-top-actions">
+            <span id="garden-leaf-total" class="mini-pill lab-pill">0 Daun</span>
+            <button type="button" class="btn-secondary" data-open-view="view-secret">✨ Petak Rahasia</button>
+            <button type="button" class="btn-secondary" data-open-view="view-garden">← Kebun 2D</button>
+          </div>
+        </div>
+
+        <p id="harvest-feedback" class="helper-text lab-feedback" role="status" aria-live="polite">
+          Klik tanaman yang sudah tumbuh di Kebun 2D untuk memanen daunnya.
+        </p>
+
+        <div class="lab-grid">
+          <!-- KIRI: RAK SAMPEL DAUN -->
+          <div class="lab-card">
+            <h3>🍃 Rak Sampel Daun</h3>
+            <div id="leaf-inventory-list" class="leaf-inventory-list"></div>
+          </div>
+
+          <!-- KANAN: RUANG INKUBASI KACA, SELANG, KABEL, & KOTAK HASIL -->
+          <div class="lab-card incubator-card">
+            <div class="incubator-top-row">
+              <h3>🧪 Ruang Inkubasi</h3>
+              <span id="incubator-status-badge" class="incubator-badge">SIAP INKUBASI</span>
+            </div>
+
+            <div class="incubator-rig">
+              <div class="incubator-top-stage">
+                <!-- KACA INKUBASI 1 -->
+                <div class="glass-chamber">
+                  <span class="specimen-label">Kaca Inkubasi 1</span>
+                  <div class="glass-dome">
+                    <span id="specimen-emoji-a" class="specimen-emoji">🍃</span>
+                  </div>
+                  <select id="craft-leaf-a" class="filter-select lab-select" aria-label="Pilih Daun Pertama"></select>
+                </div>
+
+                <!-- SELANG KIRI -->
+                <div class="hose-connector horizontal-hose" aria-hidden="true">
+                  <div class="hose-pipe"></div>
+                </div>
+
+                <!-- RUANG FUSI TENGAH -->
+                <div class="incubator-core">
+                  <div id="incubator-vessel" class="incubator-vessel" aria-hidden="true">
+                    <span id="incubator-core-icon" class="incubator-core-icon">⚗️</span>
+                  </div>
+                  <span class="incubator-core-text">FUSI</span>
+                </div>
+
+                <!-- SELANG KANAN -->
+                <div class="hose-connector horizontal-hose" aria-hidden="true">
+                  <div class="hose-pipe"></div>
+                </div>
+
+                <!-- KACA INKUBASI 2 -->
+                <div class="glass-chamber">
+                  <span class="specimen-label">Kaca Inkubasi 2</span>
+                  <div class="glass-dome">
+                    <span id="specimen-emoji-b" class="specimen-emoji">🍃</span>
+                  </div>
+                  <select id="craft-leaf-b" class="filter-select lab-select" aria-label="Pilih Daun Kedua"></select>
+                </div>
+              </div>
+
+              <!-- KABEL HASIL GABUNGAN MENGARAH KE KOTAK HASIL -->
+              <div class="output-cable-wrap" aria-hidden="true">
+                <div class="output-cable-line"></div>
+                <span class="cable-tag">SALURAN HASIL</span>
+              </div>
+
+              <!-- KOTAK HASIL PENGGABUNGAN -->
+              <div id="incubator-output-box" class="incubator-output-box">
+                <div class="output-box-header">
+                  <h4>📦 Kotak Hasil Benih Buatan</h4>
+                  <span id="latest-seed-badge" class="output-status-tag">Menunggu Inkubasi</span>
+                </div>
+                <div id="crafted-seeds-list" class="crafted-seeds-list"></div>
+              </div>
+            </div>
+
+            <div class="incubator-progress-wrap" aria-hidden="true">
+              <div id="incubator-progress-fill" class="incubator-progress-fill"></div>
+            </div>
+
+            <button type="button" id="btn-craft-seed" class="btn-primary btn-full lab-btn">
+              🔬 Mulai Inkubasi Benih Buatan
+            </button>
+
+            <p id="craft-feedback" class="helper-text lab-feedback" role="status" aria-live="polite"></p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+   <!-- TAMPILAN PETAK KEBUN RAHASIA TEMA GALAKSI -->
+    <section id="view-secret" class="view-panel">
+      <div class="secret-shell">
+        <div class="panel-header secret-header">
+          <div>
+            <span class="galaxy-tag">🌌 COSMIC BOTANY • PETAK KEBUN RAHASIA</span>
+            <h2>Petak Kebun Rahasia Galaksi</h2>
+            <p class="helper-text galaxy-sub">
+              Tanam benih buatan hasil inkubasi ke kawah kosmik dan panen energi/EXP-nya.
+            </p>
+          </div>
+          <div class="garden-top-actions">
+            <span id="secret-plots-badge" class="galaxy-pill">0 / 6 Terisi</span>
+            <button type="button" class="btn-secondary galaxy-btn" data-open-view="view-craft">🧪 Lab Racik</button>
+            <button type="button" class="btn-secondary galaxy-btn" data-open-view="view-garden">← Kebun 2D</button>
+          </div>
+        </div>
+
+        <div class="secret-sanctuary-card">
+          <div id="secret-garden-grid" class="secret-garden-grid"></div>
+        </div>
+      </div>
+    </section>
+    
+    <!-- TAMPILAN KAMERA & IDENTIFIKASI OTOMATIS -->
+    <section id="view-camera" class="view-panel">
+      <div class="panel-header">
+        <div>
+          <h2>Kamera &amp; Identifikasi Tumbuhan</h2>
+          <p class="helper-text">
+            Arahkan kamera vertikal ke tumbuhan asli lalu tekan tombol pindai di samping kanan untuk melihat hasil di bawahnya.
+          </p>
+        </div>
+        <button type="button" class="btn-secondary" data-open-view="view-map">← Kembali ke Peta</button>
+      </div>
+
+      <div class="camera-vertical-studio">
+        <div class="camera-tips-strip">
+          <span>💡 Tips: Pastikan pencahayaan cukup &amp; dedaunan terlihat jelas agar deteksi tanaman optimal.</span>
+        </div>
+
+        <div class="camera-side-row">
+          <div class="camera-vertical-frame">
+            <video id="camera-video" class="camera-media hidden" autoplay playsinline muted></video>
+            <canvas id="camera-canvas" class="camera-media hidden"></canvas>
+
+            <div id="camera-placeholder" class="camera-placeholder">
+              <span class="camera-placeholder-emoji" aria-hidden="true">📷🌿</span>
+              <p>Kamera belum aktif. Klik Nyalakan Kamera lalu arahkan ke tumbuhan.</p>
+            </div>
+
+            <div id="camera-scan-badge" class="camera-scan-badge hidden">Memotret &amp; menganalisis...</div>
+          </div>
+
+          <!-- Tombol Icon Lingkaran Vertikal di Samping Kanan Kamera -->
+          <div class="cam-circle-toolbar vertical-rail" role="group" aria-label="Kontrol Kamera">
+            <div class="cam-icon-wrap">
+              <button
+                type="button"
+                id="btn-start-camera"
+                class="cam-circle-btn"
+                aria-label="Nyalakan Kamera"
+              >
+                🎥
+              </button>
+              <span class="cam-tooltip" role="tooltip">Nyalakan Kamera</span>
+            </div>
+
+            <div class="cam-icon-wrap">
+              <button
+                type="button"
+                id="btn-stop-camera"
+                class="cam-circle-btn"
+                disabled
+                aria-label="Matikan Kamera"
+              >
+                ⏹️
+              </button>
+              <span class="cam-tooltip" role="tooltip">Matikan Kamera</span>
+            </div>
+
+            <div class="cam-icon-wrap">
+              <button
+                type="button"
+                id="btn-scan-identify"
+                class="cam-circle-btn primary-cam-btn"
+                aria-label="Pindai dan Identifikasi Tumbuhan"
+              >
+                🔍
+              </button>
+              <span class="cam-tooltip" role="tooltip">Pindai &amp; Identifikasi</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Target Spesies di Bawah -->
+        <div class="scan-target-compact below-target">
+          <label for="scan-plant-select" class="scan-label">Target Spesies:</label>
+          <select id="scan-plant-select" class="scan-select"></select>
+        </div>
+
+        <!-- Hasil Identifikasi di Bawah Setelah Memotret -->
+        <div id="scan-result-box" class="scan-result-below hidden" role="status" aria-live="polite"></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- TOMBOL BULAT & MENU SETENGAH LINGKARAN DI BAGIAN BAWAH -->
+  <div class="bottom-nav-wrap hidden" id="bottom-nav-wrap">
+    <div id="bottom-menu-popup" class="semi-circle-menu" role="menu" aria-hidden="true">
+      <button
+        type="button"
+        class="arc-option-btn"
+        data-angle="-176"
+        data-open-view="view-map"
+        title="Peta Indonesia"
+        aria-label="Peta Indonesia"
+      >
+        <span class="arc-icon" aria-hidden="true">🗺️</span>
+        <span class="arc-label">Peta</span>
+      </button>
+
+      <button
+        type="button"
+        class="arc-option-btn"
+        data-angle="-148"
+        data-open-view="view-gallery"
+        title="Galeri Tumbuhan"
+        aria-label="Galeri Tumbuhan"
+      >
+        <span class="arc-icon" aria-hidden="true">📖</span>
+        <span class="arc-label">Galeri</span>
+      </button>
+
+      <button
+        type="button"
+        class="arc-option-btn"
+        data-angle="-120"
+        data-open-view="view-camera"
+        title="Kamera Identifikasi"
+        aria-label="Kamera Identifikasi"
+      >
+        <span class="arc-icon" aria-hidden="true">📷</span>
+        <span class="arc-label">Kamera</span>
+      </button>
+
+      <button
+        type="button"
+        class="arc-option-btn"
+        data-angle="-92"
+        data-open-view="view-garden"
+        title="Kebun 2D"
+        aria-label="Kebun 2D"
+      >
+        <span class="arc-icon" aria-hidden="true">🌱</span>
+        <span class="arc-label">Kebun</span>
+      </button>
+
+      <button
+        type="button"
+        class="arc-option-btn"
+        data-angle="-64"
+        data-open-view="view-craft"
+        title="Racik Benih Buatan"
+        aria-label="Racik Benih Buatan"
+      >
+        <span class="arc-icon" aria-hidden="true">🧪</span>
+        <span class="arc-label">Racik</span>
+      </button>
+
+      <button
+        type="button"
+        class="arc-option-btn"
+        data-angle="-36"
+        data-open-view="view-secret"
+        title="Petak Rahasia"
+        aria-label="Petak Rahasia"
+      >
+        <span class="arc-icon" aria-hidden="true">✨</span>
+        <span class="arc-label">Rahasia</span>
+      </button>
+
+      <button
+        type="button"
+        class="arc-option-btn danger"
+        data-angle="-8"
+        id="btn-reset-progress"
+        title="Reset Progres"
+        aria-label="Reset Progres"
+      >
+        <span class="arc-icon" aria-hidden="true">🔄</span>
+        <span class="arc-label">Reset</span>
+      </button>
+    </div>
+
+    <button
+      type="button"
+      id="btn-circle-menu"
+      class="circle-nav-btn"
+      aria-expanded="false"
+      aria-controls="bottom-menu-popup"
+      title="Buka Menu Navigasi"
+      aria-label="Buka Menu Navigasi"
+    >
+      🌿
+    </button>
+  </div>
+
+  <script
+    src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+    crossorigin=""
+  ></script>
+  <script src="script.js"></script>
+</body>
+</html>
