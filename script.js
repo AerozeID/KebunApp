@@ -1915,14 +1915,19 @@ function openView(viewId) {
   }
 
   if (viewId === "view-map") {
-    initIndonesiaMap();
-    setTimeout(() => {
-      if (mapInstance) {
-        mapInstance.invalidateSize();
-        refreshPlantMarkers();
-      }
-    }, 120);
-  }
+  initIndonesiaMap();
+  setTimeout(() => {
+    if (mapInstance) {
+      mapInstance.invalidateSize();
+      refreshPlantMarkers();
+    }
+  }, 150);
+  setTimeout(() => {
+    if (mapInstance) {
+      mapInstance.invalidateSize();
+    }
+  }, 450);
+}
 }
 
 if (btnStartGame) {
